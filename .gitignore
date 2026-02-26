@@ -36,3 +36,8 @@ Thumbs.db
 # Temp files
 *.tmp
 *.temp
+
+ralph.sh
+prompt.md
+CODEX.md
+.last-branch

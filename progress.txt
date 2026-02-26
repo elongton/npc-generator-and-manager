@@ -1,0 +1,114 @@
+# Ralph Progress Log
+Started: Wed Feb 25 21:37:54 EST 2026
+---
+## Thu Feb 26 00:09:15 EST 2026 - US-010
+- Added JSON export/import endpoints (with deduped persistence helpers) plus UI controls so DMs can download a single backup or restore it without losing IDs, timelines, or portraits.
+- Files changed: `api/src/lib/npcStore.ts`, `api/src/lib/sessionStore.ts`, `api/src/lib/dataExport.ts`, `api/src/routes/data.ts`, `api/src/server.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Rewriting the JSON stores via `persistNpcs`/`persistSessions` keeps exports sorted and import operations idempotent when working off a deduped `id` map.
+  - Gotchas encountered: File inputs retain their value after uploading, so clear the field manually after import; also guard the import endpoint for invalid payloads to keep the store safe.
+  - Useful context: `/data/export` returns `{ exportedAt, version, npcs, sessions }` (all NPC/session fields plus portraits), and `/data/import` expects the same JSON shape before refreshing the roster.
+---
+## Thu Feb 26 00:38:44 EST 2026 - US-007
+- Added the session start workflow so DMs can enter elapsed time, preview lock-aware NPC advances, and apply the diff-backed update summary.
+- Files changed: `api/src/lib/npcGenerator.ts`, `api/src/lib/npcStore.ts`, `api/src/lib/sessionAdvance.ts`, `api/src/routes/sessions.ts`, `api/src/server.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Preview/commit workflows paired with detailed diffs keep multi-NPC updates safe for the DM while still persisting the store in one shot.
+  - Gotchas encountered: Always respect `lockedSections` (especially overview/currentSituation locks) when auto-updating; ignoring them would stomp manual edits.
+  - Useful context: `/sessions/advance` now returns a `SessionAdvanceResult` with summary/diff payloads and the updated NPC list, letting the UI refresh without a full reload.
+---
+## Thu Feb 26 00:10:00 EST 2026 - US-008
+- Added timeline helpers, quick note endpoint, and session event logging so each NPC keeps a chronological history of creations, edits, advances, and notes.
+- Extended the detail sheet with a last known situation snapshot, timeline list, and two-click quick note input that hits the new endpoint and refreshes the record.
+- Files changed: `api/src/lib/npcStore.ts`, `api/src/routes/npcs.ts`, `api/src/lib/sessionAdvance.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Timeline entries belong in the NPC record's timeline array and should be appended via the helper pair so the UI always sees sorted, metadata-rich history.
+  - Gotchas encountered: Session previews compute timeline payloads too, but they only persist once the apply path calls `batchUpdateNpcs`, so only the commit result should be treated as canonical history.
+  - Useful context: The quick note flow now uses `POST /npcs/:id/notes` and returns the refreshed NPC, so the detail panel can read the new timeline event immediately.
+---
+## Codebase Patterns
+- Store simple persistent collections in `api/data` with `fs.promises`; always create the directory before writing JSON so data survives restarts without a database.
+- Keep table/list filters in one `filters` object and derive visible rows with `useMemo` so search & quick filters stay synchronized and fast.
+- Keep asynchronous assets (like portraits) in the NPC record with status/source/timestamps so the UI can show placeholders and update when the real media arrives.
+- Maintain per-section `lockedSections` metadata so the UI can lock subsets of fields and the API can merge patches without overwriting unrelated edits.
+- When mutating multiple NPCs at once, go through the helpers in `api/src/lib/npcStore.ts` (e.g., `batchUpdateNpcs`) so the JSON store is written once and lock metadata survives.
+- Track NPC timelines in a dedicated array (built with helper functions) so session advances, edits, and notes append chronological events the UI can replay.
+- Session records and NPC appearances share a dedicated `api/data/sessions.json` store with helper CRUD functions so UI and backend stay aligned on session metadata and linked NPC notes.
+- When importing/exporting the entire dataset, dedupe records by `id` and rewrite the JSON stores via bulk `persistNpcs`/`persistSessions` so backups stay idempotent and sorted.
+- Derive safety warnings from `sessionUpdates` rationale and field bounds so the UI can surface quick-fix buttons without new backend APIs.
+- Cache NPC/session lists in `localStorage` and gate optional network actions with an `isOffline` flag so the roster stays viewable when Wi-Fi drops.
+---
+## Thu Feb 26 21:44:38 EST 2026 - US-001
+- Implemented a full NPC generator (API + persisted store + front-end UI) that writes to `api/data/npcs.json`, serves the records, and renders them with roleplay context.
+- Files changed: `api/data/npcs.json`, `api/src/lib/npcGenerator.ts`, `api/src/lib/npcStore.ts`, `api/src/routes/npcs.ts`, `api/src/routes/dbHealth.ts`, `api/src/server.ts`, `web/src/App.tsx`, `prd.json`.
+- **Learnings for future iterations:**
+  - Patterns discovered: local data can live in `api/data`, so simple persistence is achievable without Prisma if the environment blocks its tooling.
+  - Gotchas encountered: Prisma CLI wants to touch `~/.cache/prisma` even during generate, and sandbox permissions can block that (`utime`/touch`), so we pivoted to file storage this round.
+  - Useful context: front-end expects the `/npcs` and `/npcs/generate` endpoints to return JSON with the NPC metadata (name, pronouns, hooks, etc.), so keep that shape stable.
+---
+## Wed Feb 25 21:54:30 EST 2026 - US-002
+- Added guided generation support (prompt/tone/setting/danger) to the API router and NPC generator, storing provenance metadata and reusing it when regenerating from the same prompt.
+- Updated the React UI with a guided prompt form, quick toggles, and regenerations that respect the last used guidance; NPC cards now surface the prompt plus tone/setting/danger so provenance stays visible.
+- Files changed: `api/src/lib/npcGenerator.ts`, `api/src/routes/npcs.ts`, `web/src/App.tsx`, `prd.json`.
+- **Learnings for future iterations:**
+  - Patterns discovered: `POST /npcs/generate` accepts optional `prompt`, `tone`, `setting`, and `dangerLevel`, and the API stores those fields alongside `generationMode`, so future stories can hook into the same schema when adding edits or timeline updates.
+  - Gotchas encountered: the guided form shares the same `status` flag as the one-click generator, so both buttons must observe `status === "loading"` (and optional field presence) before enabling to avoid double submissions.
+  - Useful context: the UI now keeps the latest guided prompt in state and reuses it for regeneration, meaning downstream work (locks, history) can rely on `prompt`/`generationMode` being present for guided NPCs.
+---
+## Thu Feb 26 02:12:00 EST 2026 - US-003
+- Added role/status/hook metadata to the NPC generator so the persisted store can feed a table-first view with filter-friendly fields, and rebuilt the React UI around a searchable table with quick filters plus a detail panel that reuses the list context.
+- Files changed: `api/src/lib/npcGenerator.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Keep table/list filters grouped in one `filters` object and drive visibility with `useMemo`, ensuring the UI always slices the same snapshot of data.
+  - Gotchas encountered: Detail selection must be cleared when filters remove the NPC or when the filter set changes, otherwise the panel can show stale rows.
+  - Useful context: The generator now seeds `role`, `status`, `hook`, `introducedThisSession`, and `needsFollowUp`, so downstream UI work can expect those fields on every NPC record.
+---
+## Thu Feb 26 00:10:00 EST 2026 - US-004
+- Rebuilt the NPC detail sheet into a sectioned dark-mode layout, added the Quick Roleplay block, and wired copy buttons for the name, guided tip, and full summary so the DM can grab details in one click.
+- Files changed: `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Drive detail sections from arrays of `{title, fields}` so adding or reordering sections only requires data changes, not layout adjustments.
+  - Gotchas encountered: Clipboard actions still require the `navigator.clipboard` API, so guard against missing clipboard support during automated builds or Node-run tests before calling `writeText`.
+  - Useful context: The new quick roleplay summary is shared between the display block and the copy action, so keep shared helpers (like `buildQuickRoleplayBlurb`/`buildFullNpcSummary`) near the top of the component for reuse.
+---
+## Thu Feb 26 23:16:40 EST 2026 - US-005
+- Added portrait placeholders and regeneration to the API, store, and web UI so NPCs now carry async artwork alongside their saved traits.
+- Files changed: `api/src/lib/portraitGenerator.ts`, `api/src/lib/npcGenerator.ts`, `api/src/lib/npcStore.ts`, `api/src/routes/npcs.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Mirror asynchronous assets (status/source/timestamps) next to core NPC data so the UI can render placeholders while waiting for full media.
+  - Gotchas encountered: Keeping the selected NPC in sync after partial updates requires a reusable upsert helper or the detail panel can show stale data.
+  - Useful context: The new `POST /npcs/:id/portrait` endpoint returns the refreshed NPC record, letting the client replace the updated row without a full reload.
+---
+## Wed Feb 25 23:27:40 EST 2026 - US-006
+- Added inline NPC detail editing, per-section lock toggles, and a PATCH endpoint so guards can preserve edits and view the audit timestamps.
+- Files changed: `api/src/lib/npcStore.ts`, `api/src/lib/npcGenerator.ts`, `api/src/routes/npcs.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Store section locks in `lockedSections` so regeneration/time-advance updates can merge patch fragments without stomping unrelated edits.
+  - Gotchas encountered: Keep a local `draftNpc` copy and only send patches when values differ; otherwise the detail panel can race with the server and lock toggles get out of sync.
+  - Useful context: Each section now renders inline inputs/locks that talk to `PATCH /npcs/:id`; follow that shape when adding other per-field workflows.
+---
+## Thu Feb 26 23:59:00 EST 2026 - US-009
+- Added a lightweight session store, creation/appearance routes, and UI surfaces for creating sessions plus marking NPC appearances with linked notes.
+- Files changed: `api/data/sessions.json`, `api/src/lib/sessionStore.ts`, `api/src/routes/sessions.ts`, `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Session records can live in `api/data/sessions.json` with helper CRUD functions mirroring the NPC store, keeping persistence logic centralized.
+  - Gotchas encountered: Always refresh both NPC and session lists after recording appearances so the UI keeps timelines, appearances, and session dropdowns in sync.
+  - Useful context: `POST /sessions/:id/appearances` returns the updated NPC so the detail panel immediately shows new timeline entries without a separate fetch.
+---
+---
+## Thu Feb 26 00:20:05 EST 2026 - US-011
+- Added safety warnings that surface missing names, unrealistic ages, and status/vs-timeline mismatches along with one-click fixes so DMs can keep NPC sheets consistent without losing flow.
+- Files changed: `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: `sessionUpdates` entries already bake status hints and rationale, so reuse them for quick fixes instead of adding new backend fields.
+  - Gotchas encountered: Validation relies on string parsing of the `rationale`; keep the `/sessions/advance` messages stable so cues stay detectable.
+  - Useful context: The UI still allows editing while a warning is shown, but the quick fix buttons run sequentially to prevent overlapping PATCH requests.
+---
+## Thu Feb 26 00:33:00 EST 2026 - US-012
+- Added localStorage-powered NPC and session caches, offline detection, and guarded online flows so the roster renders without Wi-Fi and optional actions fail fast.
+- Files changed: `web/src/App.tsx`, `prd.json`, `progress.txt`
+- **Learnings for future iterations:**
+  - Patterns discovered: Cache NPC/session data locally and gate optional fetch flows with an `isOffline` flag so the roster stays readable when the network drops.
+  - Gotchas encountered: Always guard `navigator` usage (helpers or initial state) so the page still renders server-side or during test builds.
+  - Useful context: Online/offline listeners flip `isOffline`, and the handler reuses `reloadRef.current()` so reconnection automatically hits the API without extra wiring.
+---

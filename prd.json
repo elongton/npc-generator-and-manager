@@ -1,0 +1,185 @@
+{
+    "project": "npc-generator-and-manager_v1",
+    "branchName": "npc-generator-and-manager_v1/core",
+    "description": "NPC Generator + Manager for tabletop RPG DMs: generate NPCs on-the-fly (fully auto or guided by minimal natural language), store them durably, and advance their lives between sessions based on elapsed time. Dark-mode, table-friendly UX.",
+    "userStories": [
+        {
+            "id": "US-001",
+            "title": "Create NPC (fully generated)",
+            "description": "As a DM, I want to generate a complete NPC instantly so I can keep the game moving without prep.",
+            "acceptanceCriteria": [
+                "A prominent 'Generate NPC' action creates an NPC record in under ~3 seconds (excluding optional image generation latency).",
+                "Generated NPC includes at minimum: name, pronouns (optional), ancestry/species, age range, appearance summary, notable traits, voice/mannerisms, background, motivations, current location, faction/affiliations, relationships (if any), secrets/hooks, and a short 'How to roleplay them' blurb.",
+                "NPC creation requires zero input and never blocks on optional fields; missing fields are gracefully omitted or marked 'Unknown'.",
+            "NPC is immediately saved to persistent storage (survives refresh/restart).",
+            "Typecheck passes"
+        ],
+        "priority": 1,
+        "passes": true,
+        "notes": ""
+        },
+        {
+            "id": "US-002",
+            "title": "Create NPC (guided by minimal natural language)",
+            "description": "As a DM, I want to provide a short prompt (e.g., 'tired dwarven baker who hates the mayor') so the NPC fits my moment.",
+            "acceptanceCriteria": [
+                "A 'Guided Generate' flow accepts 1–3 sentences of input and optional quick toggles (tone: comic/serious; setting: city/wilderness; danger level: low/med/high).",
+                "The generated NPC explicitly reflects the provided input in at least 3 fields (e.g., profession, temperament, hook, relationships).",
+                "The prompt is stored with the NPC as provenance (viewable later) and editable for re-generation.",
+                "User can 'Regenerate' with the same prompt while preserving manually edited fields (see US-006).",
+                "Typecheck passes"
+            ],
+        "priority": 2,
+        "passes": true,
+            "notes": ""
+        },
+        {
+            "id": "US-003",
+            "title": "NPC list, search, and quick filters (table-first UI)",
+            "description": "As a DM, I need to find an NPC in seconds during play.",
+        "acceptanceCriteria": [
+            "NPCs appear in a list optimized for at-a-glance scanning: name, role/profession, location, faction, status (alive/missing/dead/unknown), last-seen session, and a 1-line hook.",
+            "Instant search by name, location, faction, tag, or free-text across key fields.",
+            "Quick filters: 'Introduced this session', 'Needs follow-up', 'In current location', 'By faction', 'Status'.",
+            "Selecting an NPC opens a detail panel/modal without losing list context.",
+            "Typecheck passes"
+            ],
+            "priority": 3,
+            "passes": true,
+            "notes": ""
+        },
+        {
+            "id": "US-004",
+            "title": "NPC detail view (DM-ready, readable in dark mode)",
+            "description": "As a DM, I want a clean, dark-mode NPC sheet that I can read quickly while talking to players.",
+            "acceptanceCriteria": [
+                "Default UI is dark mode with high contrast and muted, eye-friendly accents.",
+                "Detail view groups info into sections: Overview, Appearance, Personality, Relationships/Lineage, History, Current Situation, Hooks/Secrets, Notes.",
+                "A 'Quick Roleplay' section shows: voice/mannerisms, favorite phrase, immediate goal, pressure point.",
+                "One-click copy buttons for: name, quick roleplay blurb, and full NPC summary.",
+                "Typecheck passes"
+            ],
+            "priority": 4,
+            "passes": true,
+            "notes": ""
+        },
+        {
+            "id": "US-005",
+            "title": "Optional NPC portrait image generation (or placeholder)",
+            "description": "As a DM, I want a portrait image for an NPC when helpful, without slowing down play.",
+            "acceptanceCriteria": [
+                "NPCs can have an optional portrait field that may be: generated image, uploaded image, or a deterministic placeholder avatar.",
+                "Image generation is asynchronous: NPC is saved immediately, and the portrait loads when ready.",
+                "User can request 'Regenerate portrait' without overwriting text fields.",
+                "Portrait respects the NPC appearance summary (e.g., species/age/vibe) and any guided prompt constraints.",
+                "Typecheck passes"
+            ],
+            "priority": 5,
+        "passes": true,
+        "notes": "Implemented asynchronous placeholder portraits with regeneration support."
+        },
+        {
+            "id": "US-006",
+            "title": "Edit NPC fields with partial-locking",
+            "description": "As a DM, I want to tweak details (names, relationships, facts) and keep my edits safe from regeneration or timeline updates.",
+            "acceptanceCriteria": [
+                "All major fields are editable inline or via an edit form.",
+                "Each editable section supports a 'Lock' toggle: locked fields are never overwritten by regenerate or time-advance.",
+                "Edits are autosaved (or saved with a clear save action) and persist across sessions.",
+                "An audit trail exists per NPC with at least: createdAt, lastUpdatedAt, and lastAdvancedAt timestamps.",
+                "Typecheck passes"
+            ],
+            "priority": 6,
+            "passes": true,
+            "notes": "Inline editing plus per-section locks are wired to the NPC store."
+        },
+        {
+            "id": "US-007",
+            "title": "Session start workflow: enter elapsed time and advance the world",
+            "description": "As a DM, at the beginning of a new game I want to enter how much time has passed and have each NPC's situation updated accordingly.",
+            "acceptanceCriteria": [
+                "A 'Start Session' action asks: 'Time elapsed since last session' with units (days/weeks/months) and an optional notes field (major world events).",
+                "System advances all NPCs (or a selectable subset) and writes an update entry per NPC: what changed and why (short rationale).",
+                "Updates must respect locked fields (US-006).",
+                "NPC status/location/relationships can change, but changes must be plausible given prior state and elapsed time.",
+                "A review screen summarizes: 'X NPCs changed, Y unchanged' with diff-style highlights before committing.",
+                "Typecheck passes"
+            ],
+            "priority": 7,
+            "passes": true,
+            "notes": "Added a session start workflow with preview/apply review and lock-aware updates."
+        },
+        {
+            "id": "US-008",
+            "title": "Timeline / event log per NPC",
+            "description": "As a DM, I want to remember what happened with an NPC across many sessions.",
+            "acceptanceCriteria": [
+                "Each NPC has a chronological log of events: created, edits, session appearances, time-advance updates, and manual notes.",
+                "User can add a quick note during play in under 2 clicks (e.g., 'promised to help party', 'saw them steal').",
+                "Log entries include timestamps and optional links to the session record.",
+                "A 'Last known situation' snapshot is always visible at the top of the NPC detail view.",
+                "Typecheck passes"
+            ],
+            "priority": 8,
+            "passes": true,
+            "notes": "Implemented timeline logging with quick notes and surfaced the data along with a last known situation snapshot."
+        },
+        {
+            "id": "US-009",
+            "title": "Session records and NPC appearances",
+            "description": "As a DM, I want to track which NPCs showed up in each session so I can recap quickly.",
+            "acceptanceCriteria": [
+                "DM can create a Session record with date/title and optional summary.",
+                "During a session, DM can mark an NPC as 'Appeared' and optionally add a per-session note.",
+                "Session view shows the list of NPCs that appeared and quick links to their sheets.",
+                "NPC detail view shows 'Sessions appeared in'.",
+                "Typecheck passes"
+            ],
+            "priority": 9,
+            "passes": true,
+            "notes": "Added session records with appearance logging, quick-links, and NPC detail badges."
+        },
+        {
+            "id": "US-010",
+            "title": "Export / backup and import",
+            "description": "As a DM, I want to back up my NPCs and move them between machines safely.",
+            "acceptanceCriteria": [
+                "Export all data (NPCs, sessions, logs) to a single JSON file.",
+                "Import restores the full dataset with stable IDs, without duplicating if the same dataset is re-imported (idempotent behavior or clear conflict resolution).",
+                "Export includes image references or embedded images (if feasible); if not embedded, export includes a clear manifest of image assets.",
+                "Typecheck passes"
+            ],
+            "priority": 10,
+            "passes": true,
+            "notes": "Added JSON export/import endpoints plus client UI for downloading and uploading backups."
+        },
+        {
+            "id": "US-011",
+            "title": "Safety rails: consistency checks and quick-fix suggestions",
+            "description": "As a DM, I want the system to help avoid contradictions (e.g., NPC both 'dead' and 'seen yesterday') without forcing me into bureaucracy.",
+            "acceptanceCriteria": [
+                "Basic validation detects common contradictions across key fields (status vs timeline, impossible ages, missing required minimal fields like name).",
+                "When issues are detected, the UI shows a non-blocking warning with one-click fixes (e.g., 'Mark status as Alive', 'Adjust last-seen date').",
+                "Warnings never prevent opening NPC sheets during play.",
+                "Typecheck passes"
+            ],
+            "priority": 11,
+            "passes": true,
+            "notes": "Added validation warnings detecting missing names, impossible ages, and status mismatches with timeline entries."
+        },
+        {
+            "id": "US-012",
+            "title": "Performance + offline-first reliability",
+            "description": "As a DM, I need this to work reliably at a table even if Wi-Fi is spotty.",
+            "acceptanceCriteria": [
+                "App loads and shows NPC list without network access (local-first storage).",
+                "Any optional online features (e.g., image generation) degrade gracefully and never block core flows.",
+                "List view remains responsive with at least 1,000 NPCs (search/filter under ~200ms on a typical laptop).",
+                "Typecheck passes"
+            ],
+            "priority": 12,
+            "passes": true,
+            "notes": "LocalStorage caches, offline banner, and guarded buttons let the roster render without connectivity while optional flows fail fast."
+        }
+    ]
+}
