@@ -1,15 +1,19 @@
 import { FastifyInstance } from "fastify";
-import { getPrisma } from "../lib/prisma";
+import { promises as fs } from "fs";
+import path from "path";
+
+const dataPath = path.resolve(__dirname, "../../data/npcs.json");
 
 export async function dbHealthRoutes(app: FastifyInstance) {
   app.get("/db/health", async () => {
-    if (!process.env.DATABASE_URL) {
-      return { ok: true, dbEnabled: false, note: "DATABASE_URL not set" };
+    try {
+      await fs.access(dataPath);
+      return { ok: true, storeEnabled: true, note: "Local NPC store available" };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        return { ok: true, storeEnabled: false, note: "NPC store not initialised yet" };
+      }
+      throw err;
     }
-
-    const prisma = getPrisma();
-    // simple query to validate connectivity
-    await prisma.example.findFirst();
-    return { ok: true, dbEnabled: true };
   });
 }
